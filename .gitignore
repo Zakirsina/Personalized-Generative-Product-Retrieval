@@ -1,0 +1,21 @@
+# Fazla fotoğraf ve büyük veri dosyalarını barındırdığı için depoyu şişirmesin diye githuba gitmemesini sağlar.
+data/
+# Sıkıştırılmış büyük arşiv dosyalarının githuba gitmemesini sağlar. 
+*.zip
+# Yüzlerce mmegabayta ulaşabilen sayısal vektör matrisleri kod çalıştırıldığında üretilebildiği için gönderilmez.
+*.npy
+# Büyük boyutlara sahip FAISS arama indeksi dosyası yer kaplamasın diye ve kodu çalıştırınca yeniden üretilebildiği için githuba gitmemesini sağlar. 
+*.index 
+# Deneme sırasında üretilen geçici örnek görsel, kaynak kod olmadığı için githuba gitmemesini sağlar.
+generated_ref.png 
+
+# Önbellek klasörüdür. Dosyanın bilgisayarda bir sonraki sefere daha hızlı açılmasını sağlar. Bilgisayara özeldir githuba gitmemesini sağlar.
+__pycache__/
+# Kaynak kodun derlenmiş geçici ara dosyası olduğu için githuba gitmemesini sağlar. 
+*.pyc
+# Binlerce kütüphane dosyası içeren klosörleri göndermek yerine requirement.txt içinde kullanılan kütüphaneleri yazdığımız için githuba gitmemesini sağlar. 
+venv/
+# Yukarıda yapılan şeyin aynısı yapılır.
+.venv/
+# Şifrelerin githuba gitmemesini sağlar. 
+.env
