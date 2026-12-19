@@ -8,7 +8,6 @@ from recommend import ProductRetriever, compute_user_vector, get_persona_indices
 
 RESULTS_DIR = "results" # Çıkan CSV tablolarının ve PNG grafiklerinin kaydedileceği klasör adını tutar.
 
-
 def is_relevant(candidate_row, target_row) -> bool: # Önerilen bir ürünün hedef ürünle gerçekten alakalı (doğru eşleşme) sayılıp sayılmayacağını kontrol eder.
     same_type = candidate_row["articleType"] == target_row["articleType"] # Öncelikle önerilen ürünün kategorisi/türü (ör. Sports Shoes) hedef ürünle birebir aynı mı diye bakar.
     same_attr = ( # Türün yanında rengi veya kullanım tarzı (Sports, Casual vb.) da uyuşuyor mu kontrol eder.
@@ -17,7 +16,6 @@ def is_relevant(candidate_row, target_row) -> bool: # Önerilen bir ürünün he
     )
     return bool(same_type and same_attr) # Hem ürün türü hem de renk/tarz kriteri tutuyorsa True (alakalı) döndürür.
 
-
 def compute_metrics_for_results(results: pd.DataFrame, target_row, total_relevant: int, top_k: int = 10): # Tek bir sorgudan dönen Top-K sonuç listesi için Precision, Recall ve MRR skorlarını hesaplar.
     hits = [is_relevant(row, target_row) for _, row in results.iterrows()] # Dönen her bir ürün için True/False (isabet etti/etmedi) listesi çıkarır.
     p5 = sum(hits[:5]) / 5.0 # İlk 5 önerinin yüzde kaçının doğru eşleşme olduğunu (Precision@5) hesaplar.
@@ -25,7 +23,6 @@ def compute_metrics_for_results(results: pd.DataFrame, target_row, total_relevan
     r10 = sum(hits[:top_k]) / float(total_relevant) if total_relevant > 0 else 0.0 # Katalogdaki tüm ilgili ürünlerin kaçta kaçının ilk 10'a girebildiğini (Recall@10) hesaplar.
     mrr10 = next((1.0 / (rank + 1) for rank, h in enumerate(hits[:top_k]) if h), 0.0) # İlk doğru ürünün kaçıncı sırada bulunduğuna bakarak 1/sıra değerini (MRR@10) verir; hiç yoksa 0 döner.
     return p5, p10, r10, mrr10 # Hesaplanan 4 metriği birlikte döndürür.
-
 
 def run_ablation_and_alpha_sweep( # 4'lü ablasyon deneyini ve farklı alpha ağırlıklarının etkisini tek seferde çalıştıran ana değerlendirme fonksiyonu.
     num_samples: int = 100,
@@ -85,10 +82,11 @@ def run_ablation_and_alpha_sweep( # 4'lü ablasyon deneyini ve farklı alpha ağ
         for item in cached_samples: # Önceden hazırlanmış 100 örneği sırayla değerlendirir.
             q_vec = item["img_vec"] if use_generative else item["text_vec"] # Üretken mod açıksa SD-Turbo görsel vektörünü, değilse doğrudan metin vektörünü sorgu olarak seçer.
             u_vec = item["user_vec"] if alpha > 0.0 else None # Alpha 0'dan büyükse kullanıcı tarz vektörünü devreye alır, 0 ise kişiselleştirmeyi kapatır.
-            final_vec = retriever.fuse_vectors(q_vec, user_vec=u_vec, alpha=alpha) # Sorgu vektörü ile kullanıcı vektörünü alpha oranında birleştirip L2 normalize eder.
-            res = retriever.search_by_vector(final_vec, top_k=top_k) # Oluşan final vektörle FAISS indeksinde arama yapıp en yakın Top-K ürünü getirir.
+            final_vec = retriever.fuse_vectors(q_vec, user_vec=u_vec, alpha = alpha) # Sorgu vektörü ile kullanıcı vektörünü alpha oranında birleştirip L2 normalize eder.
+            exclude = item["liked_indices"] if alpha > 0.0 else None # Kişiselleştirme açıkken kullanıcının zaten beğendiği ürünlerin tekrar önerilmemesi için hariç tutulacak indeksleri belirler.
+            res = retriever.search_by_vector(final_vec, top_k = top_k, exclude_indices = exclude) # Oluşan final vektörle FAISS indeksinde arama yapıp beğeni geçmişi dışındaki en yakın Top-K ürünü getirir.
             p5, p10, r10, mrr = compute_metrics_for_results( # Gelen öneri listesinin hedef ürüne göre 4 başarı metriğini hesaplar.
-                res, item["target"], item["total_relevant"], top_k=top_k
+                res, item["target"], item["total_relevant"], top_k = top_k
             )
             p5_list.append(p5) # Bu sorgunun Precision@5 skorunu listeye ekler.
             p10_list.append(p10) # Bu sorgunun Precision@10 skorunu listeye ekler.
@@ -112,7 +110,7 @@ def run_ablation_and_alpha_sweep( # 4'lü ablasyon deneyini ve farklı alpha ağ
 
     ablation_rows = [] # Her konfigürasyonun sonuç satırını tutacak liste.
     for label, use_gen, alpha_val in ablation_configs: # 4 konfigürasyonu sırayla değerlendirip sonuçlarını toplar.
-        metrics = evaluate_setting(use_generative=use_gen, alpha=alpha_val) # İlgili ayarın ortalama metriklerini hesaplar.
+        metrics = evaluate_setting(use_generative = use_gen, alpha = alpha_val) # İlgili ayarın ortalama metriklerini hesaplar.
         metrics["Configuration"] = label # Tabloda hangi ayara ait olduğu görünsün diye konfigürasyon adını ekler.
         ablation_rows.append(metrics) # Satırı ablasyon sonuç listesine ekler.
 
@@ -145,7 +143,6 @@ def run_ablation_and_alpha_sweep( # 4'lü ablasyon deneyini ve farklı alpha ağ
     plot_alpha_sweep_chart(sweep_df, os.path.join(RESULTS_DIR, "alpha_sweep_chart.png")) # Alpha ağırlığı değişim çizgi grafiğini çizip results/ klasörüne kaydeder.
     print(f"\nSonuclar ve grafikler '{RESULTS_DIR}/' klasorune kaydedildi.") # Tüm işlemlerin bittiğini kullanıcıya bildirir.
 
-
 def plot_ablation_chart(ablation_df: pd.DataFrame, out_path: str): # 4 konfigürasyonun Precision@5, Precision@10 ve MRR@10 skorlarını gruplu sütun grafiği olarak çizer.
     metrics = ["Precision@5", "Precision@10", "MRR@10"] # Grafikte yan yana karşılaştırılacak ana metrikler (Recall ölçeği çok küçük olduğu için ayrı tutulur).
     x = np.arange(len(ablation_df)) # Her konfigürasyon için x ekseninde temel konumları oluşturur.
@@ -166,7 +163,6 @@ def plot_ablation_chart(ablation_df: pd.DataFrame, out_path: str): # 4 konfigür
     plt.savefig(out_path, dpi=300) # Akademik rapor kalitesinde (300 DPI) PNG dosyası olarak kaydeder.
     plt.close() # Bellek sızıntısını önlemek için çizilen figürü kapatır.
 
-
 def plot_alpha_sweep_chart(sweep_df: pd.DataFrame, out_path: str): # Kişiselleştirme ağırlığı (alpha) arttıkça Precision@5 ve MRR@10 değişimini çizgi grafiğiyle gösterir.
     fig, ax = plt.subplots(figsize=(8, 4.5)) # Çizgi grafiği için uygun boyutta figür oluşturur.
     for model_name in sweep_df["Model"].unique(): # Personalized Text ve Full Model için ayrı ayrı eğriler çizer.
@@ -183,7 +179,6 @@ def plot_alpha_sweep_chart(sweep_df: pd.DataFrame, out_path: str): # Kişiselle�
     plt.tight_layout() # Etiketlerin dışarı taşmaması için yerleşimi sıkılaştırır.
     plt.savefig(out_path, dpi=300) # Grafiği yüksek çözünürlükte (300 DPI) diske kaydeder.
     plt.close() # Figürü bellekten temizler.
-
 
 if __name__ == "__main__": # Dosya doğrudan terminalden çalıştırıldığında 100 örnek ve 10 beğenilik geçmişle tüm deneyleri başlatır.
     run_ablation_and_alpha_sweep(num_samples=100, top_k=10, history_size=10, default_alpha=0.3)

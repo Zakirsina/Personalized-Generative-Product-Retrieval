@@ -1,0 +1,11 @@
+torch
+transformers
+diffusers
+accelerate
+faiss-cpu
+numpy
+pandas
+Pillow
+tqdm
+matplotlib
+streamlit
